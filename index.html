@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>M8D Log Viewer</title>
+    <meta name="description" content="Interactive charts for ToolkitRC M8D charger logs. Files are processed locally in your browser." />
+    <link rel="stylesheet" href="css/style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "plotly": "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@3.0.1/+esm"
+        }
+      }
+    </script>
+    <script type="module" src="js/app.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <h1>M8D Log Viewer</h1>
+      <p class="sub">Charts for ToolkitRC M8D charger logs. Your files stay in your browser and are never uploaded.</p>
+    </header>
+
+    <main>
+      <label id="drop" class="drop">
+        <input id="file-input" type="file" accept=".xls,.txt,.tsv,text/plain" multiple />
+        <strong>Drop M8D log files here</strong>
+        <span>or click to choose. Select several files to compare them.</span>
+      </label>
+      <pre id="errors" class="errors" hidden></pre>
+
+      <section id="workspace" hidden>
+        <nav id="tabs" class="tabs" aria-label="Loaded logs"></nav>
+        <div class="toolbar">
+          <div id="panel-controls" class="controls"></div>
+          <div id="compare-controls" class="controls" hidden></div>
+          <button id="export" class="button" type="button">Export PNG</button>
+        </div>
+        <div id="chart" class="chart"></div>
+        <div id="summary" class="summary"></div>
+      </section>
+    </main>
+
+    <footer>
+      Logs are tab-separated text despite the <code>.xls</code> extension. Phases are detected from the current direction
+      and the capacity counter.
+    </footer>
+  </body>
+</html>

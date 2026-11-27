@@ -1,0 +1,10 @@
+{
+  "name": "m8d-logs",
+  "version": "1.0.0",
+  "description": "Interactive chart viewer for ToolkitRC M8D charger logs (static GitHub Pages site).",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "npx --yes serve ."
+  }
+}
