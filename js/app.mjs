@@ -156,8 +156,14 @@ function stat(label, value) {
 
 function renderSummary(log) {
   const last = log.rows.at(-1);
-  const isError = log.error && !/no error/i.test(log.error);
-  setChildren(els.summary, 
+  const isError = log.hasError;
+  const notes = [];
+  if (log.errorNote) notes.push(log.errorNote);
+  if (log.extTmpDropouts) {
+    const n = log.extTmpDropouts;
+    notes.push(`The external sensor read 0 °C for ${n} sample${n > 1 ? 's' : ''} between normal readings. ${n > 1 ? 'They are' : 'It is'} shown as a gap.`);
+  }
+  setChildren(els.summary,
     el(
       'div',
       { class: 'stats' },
@@ -166,6 +172,7 @@ function renderSummary(log) {
       stat('Samples', String(log.rows.length)),
       stat('Status', isError ? `⚠ ${log.error}` : `✓ ${log.error || 'OK'}`),
     ),
+    notes.length ? el('div', { class: `summary-notes${isError ? ' error' : ''}` }, notes.map((n) => el('p', {}, n))) : null,
     el(
       'table',
       { class: 'phases' },

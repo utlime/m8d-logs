@@ -47,6 +47,7 @@ function theme() {
     axis: v('--axis'),
     charge: v('--phase-charge'),
     discharge: v('--phase-discharge'),
+    critical: v('--critical'),
   };
 }
 
@@ -214,6 +215,32 @@ export function renderSingle(div, log, { panels = DEFAULT_PANELS } = {}) {
       showarrow: false,
       text: `${capitalize(ph.type)} · ${ph.capacity} mAh`,
       font: { size: 11, color: t.muted },
+    });
+  }
+
+  // The charger stops logging when it raises an error, so mark the last sample.
+  if (log.hasError) {
+    const at = toDate(log.rows.at(-1).elapsed);
+    layout.shapes.push({
+      type: 'line',
+      xref: 'x',
+      yref: 'paper',
+      x0: at,
+      x1: at,
+      y0: 0,
+      y1: 1,
+      line: { color: t.critical, width: 1.5, dash: 'dash' },
+    });
+    layout.annotations.push({
+      xref: 'x',
+      yref: 'paper',
+      x: at,
+      y: 1,
+      xanchor: 'right',
+      yanchor: 'bottom',
+      showarrow: false,
+      text: `⚠ ${log.error}`,
+      font: { size: 11, color: t.critical },
     });
   }
 

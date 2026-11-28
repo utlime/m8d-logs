@@ -201,7 +201,9 @@ function buildPhases(rows) {
  *   rows: Array<Record<string, number|null>>,  // includes `t` (raw s), `elapsed` (s), `phase` (index)
  *   phases: Array<{index:number, type:'charge'|'discharge'|'rest', start:number, end:number, capacity:number, rowStart:number, rowEnd:number}>,
  *   end: {capacity:number|null, ir:number[], irTotal:number|null},
- *   error: string, hasExtTemp: boolean, activeCells: number[]
+ *   error: string, hasError: boolean, errorNote: string,  // errorNote: which sensor rose, for temperature errors
+ *   hasExtTemp: boolean, extTmpDropouts: number,  // dropouts: 0 °C glitch samples replaced with null
+ *   activeCells: number[]
  * }}
  */
 export function parseM8dLog(text, name = 'log') {
@@ -242,6 +244,7 @@ export function parseM8dLog(text, name = 'log') {
 
   const phases = buildPhases(rows);
 
+  const extTmpDropouts = dropTempGlitches(rows, 'extTmp');
   const hasExtTemp = rows.some((r) => r.extTmp !== null);
   const activeCells = [];
   for (let c = 1; c <= 8; c++) {
@@ -249,6 +252,78 @@ export function parseM8dLog(text, name = 'log') {
   }
 
   const error = (sections.error ?? []).join(' ').replace(/^:\s*/, '').trim();
+  const hasError = Boolean(error) && !/no error/i.test(error);
+  const errorNote = hasError ? diagnoseTempError(error, rows) : '';
 
-  return { name, settings, cellCount, rows, phases, end: parseEnd(sections.end), error, hasExtTemp, activeCells };
+  return {
+    name,
+    settings,
+    cellCount,
+    rows,
+    phases,
+    end: parseEnd(sections.end),
+    error,
+    hasError,
+    errorNote,
+    hasExtTemp,
+    extTmpDropouts,
+    activeCells,
+  };
+}
+
+const DROPOUT_MAX_RUN = 3; // samples; longer runs of 0 are kept as real readings
+const DROPOUT_MIN_NEIGHBOR = 5; // °C; a 0 next to readings at least this far from 0 is a glitch
+
+/**
+ * The external probe sometimes reads 0 for a sample or two in the middle of normal readings.
+ * Replace short runs of 0 that sit between real readings with null so they plot as a gap.
+ * Returns the number of samples removed.
+ */
+function dropTempGlitches(rows, key) {
+  let removed = 0;
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i][key] !== 0) continue;
+    let j = i;
+    while (j < rows.length && rows[j][key] === 0) j++;
+    const before = rows[i - 1]?.[key];
+    const after = rows[j]?.[key];
+    const real = (v) => v != null && Math.abs(v) >= DROPOUT_MIN_NEIGHBOR;
+    // Need real readings on both sides, or on one side when the run touches the edge of the log.
+    const bounded = (real(before) || i === 0) && (real(after) || j === rows.length) && (i > 0 || j < rows.length);
+    if (bounded && j - i <= DROPOUT_MAX_RUN) {
+      for (let k = i; k < j; k++) rows[k][key] = null;
+      removed += j - i;
+    }
+    i = j - 1;
+  }
+  return removed;
+}
+
+const RECENT_SAMPLES = 10; // samples before the end of the log to inspect for a temperature error
+const TEMP_RISE = 10; // °C
+
+/**
+ * The M8D's temperature error text is short and can name the wrong sensor. When the error is
+ * about temperature, say which reading actually rose before the log ended.
+ */
+function diagnoseTempError(error, rows) {
+  if (!/temp/i.test(error) || !rows.length) return '';
+  const stats = (key) => {
+    const all = rows.map((r) => r[key]).filter((v) => v != null);
+    if (!all.length) return null;
+    const recent = rows.slice(-RECENT_SAMPLES).map((r) => r[key]).filter((v) => v != null);
+    return { min: Math.min(...all), peak: Math.max(...(recent.length ? recent : all)) };
+  };
+  const int = stats('inTmp');
+  const ext = stats('extTmp');
+  const intRose = int && int.peak - int.min >= TEMP_RISE;
+  const extRose = ext && ext.peak - ext.min >= TEMP_RISE;
+  if (extRose && !intRose) {
+    const intText = int ? `, while the internal sensor stayed at ${int.peak} °C` : '';
+    return `The external sensor rose to ${ext.peak} °C just before the log ended${intText}. The error is most likely from the external probe.`;
+  }
+  if (intRose && !extRose) {
+    return `The internal sensor rose to ${int.peak} °C just before the log ended.`;
+  }
+  return '';
 }
