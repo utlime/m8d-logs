@@ -1,10 +1,15 @@
 // Plotly rendering for parsed M8D logs.
 import Plotly from 'plotly';
 
-/** Validated categorical palette (fixed order, never cycled). */
+/**
+ * Categorical palette (fixed order, never cycled). The first 8 are the validated set;
+ * the last 4 (brown, cyan, magenta, olive) extend compare mode to 12 logs.
+ */
 const SERIES = {
-  light: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'],
-  dark: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'],
+  light: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647',
+    '#8c5a2b', '#0f9fc4', '#b03fb8', '#7a8a00'],
+  dark: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263',
+    '#b98050', '#2bb8de', '#cf62d6', '#a3b52a'],
 };
 export const MAX_SERIES = SERIES.light.length;
 
